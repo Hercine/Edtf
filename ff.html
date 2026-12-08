@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --bar-bg: rgba(255, 255, 255, 0.78);
+    --text: #000000;
+    --placeholder: rgba(60, 60, 67, 0.3);
+    --hairline: rgba(60, 60, 67, 0.14);
+    --accent: #007AFF;
+    --btn-border: rgba(255, 255, 255, 0.35);
+    --btn-shadow: 0 2px 10px rgba(0, 122, 255, 0.22), inset 0 0.5px 0.5px rgba(255, 255, 255, 0.55);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000;
+      --bar-bg: rgba(22, 22, 24, 0.78);
+      --text: #ffffff;
+      --placeholder: rgba(235, 235, 245, 0.3);
+      --hairline: rgba(84, 84, 88, 0.36);
+      --accent: #0A84FF;
+      --btn-border: rgba(255, 255, 255, 0.22);
+      --btn-shadow: 0 3px 12px rgba(0, 0, 0, 0.5), inset 0 0.5px 0.5px rgba(255, 255, 255, 0.3);
+    }
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    overscroll-behavior: none;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(8px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+    background: var(--bar-bg);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border-bottom: 0.5px solid var(--hairline);
+    -webkit-user-select: none;
+    user-select: none;
+    z-index: 10;
+  }
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 7px 18px;
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+    background: var(--accent);
+    color: #ffffff;
+    border: 0.5px solid var(--btn-border);
+    border-radius: 999px;
+    box-shadow: var(--btn-shadow);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.25s ease,
+                transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+                opacity 0.15s ease;
+  }
+
+  button:active {
+    transform: scale(0.95);
+    opacity: 0.88;
+  }
+
+  textarea {
+    flex: 1;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 16px max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    font-family: inherit;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1.48;
+    letter-spacing: -0.01em;
+    border: none;
+    outline: none;
+    resize: none;
+    background: transparent;
+    color: inherit;
+    caret-color: var(--accent);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  textarea::placeholder {
+    color: var(--placeholder);
+  }
+</style>
+</head>
+<body>
+  <header>
+    <button id="btn" onclick="save()">Valider (puis touchez OK / Terminé)</button>
+  </header>
+  <textarea id="t" placeholder="Saisissez votre texte…" spellcheck="true" autocorrect="on" autocapitalize="sentences"></textarea>
+
+<script>
+const el  = document.getElementById("t");
+const btn = document.getElementById("btn");
+
+// --- Décodage Base64 -> UTF-8 (accents, €, œ, retours à la ligne) ---
+function decode(b64) {
+  b64 = decodeURIComponent(b64).replace(/\s/g, "")
+          .replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  return new TextDecoder("utf-8").decode(bytes);
+}
+try {
+  const h = window.location.hash.slice(1);
+  if (h) el.value = decode(h);
+} catch (e) {
+  el.value = "";
+}
+
+// --- La zone suit la hauteur visible (clavier ouvert) ---
+function fit() {
+  const v = window.visualViewport;
+  if (!v) return;
+  document.body.style.height = v.height + "px";
+  window.scrollTo(0, 0);
+}
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", fit);
+  visualViewport.addEventListener("scroll", fit);
+}
+fit();
+
+// Curseur à la fin + tentative de focus
+el.focus();
+el.setSelectionRange(el.value.length, el.value.length);
+
+// --- Copie dans le presse-papiers ---
+async function save() {
+  const txt = el.value;
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(txt);
+    ok = true;
+  } catch (e) {
+    el.focus();
+    el.select();
+    el.setSelectionRange(0, txt.length);
+    ok = document.execCommand("copy");
+  }
+  btn.textContent = ok ? "✓ Copié ! Touchez OK / Terminé en haut"
+                       : "⚠︎ Échec de la copie, réessayez";
+  btn.style.background = ok ? "#34C759" : "#FF3B30";
+}
+</script>
+</body>
+</html>
